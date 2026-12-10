@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import os
 import shutil
+import sys
 import urllib.request
 
 def download_package_files(repo, at, target_dir):
@@ -23,6 +24,39 @@ def collect_assets(output, library):
         md5 = item.get('md5') or item.get('baseLayerMD5') or item.get('md5ext')
         assert md5, item
         output.add(md5)
+
+def fix_generated_sources(path):
+    with open(path) as fp:
+        sources = json.load(fp)
+
+    ssh_prefix = 'git+ssh://git@github.com/'
+    fixed = 0
+    for source in sources:
+        # Flathub's builders have no SSH keys, so fetch GitHub git sources over HTTPS.
+        if source.get('type') == 'git' and source['url'].startswith(ssh_prefix):
+            url = 'https://github.com/' + source['url'][len(ssh_prefix):]
+            print(f'Rewriting {source["url"]} -> {url}')
+            source['url'] = url
+            fixed += 1
+
+        # The generated patch scripts point npm at git+file:/run/build/..., which
+        # git treats as an SSH host named "file"; use git+file:///run/build/...
+        elif source.get('type') == 'script':
+            commands = [c.replace('git+file:\\(', 'git+file://\\(') for c in source['commands']]
+            if commands != source['commands']:
+                print(f'Rewriting git+file: URLs in {source["dest-filename"]}')
+                source['commands'] = commands
+                fixed += 1
+
+    if fixed:
+        with open(path, 'w') as fp:
+            json.dump(sources, fp, indent=4)
+
+    print(f'Fixed {fixed} source(s) in {path}.')
+
+if '--fix-sources' in sys.argv[1:]:
+    fix_generated_sources('generated-sources.json')
+    sys.exit(0)
 
 LIBRARY_NAMES = [
     'backdrops',

@@ -1,11 +1,11 @@
 app-id: edu.mit.Scratch
 runtime: org.freedesktop.Platform
-runtime-version: '22.08'
+runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
-base-version: '22.08'
+base-version: '26.08'
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.node16
+  - org.freedesktop.Sdk.Extension.node22
 separate-locales: false
 command: scratch-desktop
 finish-args:
@@ -19,11 +19,11 @@ modules:
   - name: scratch-desktop
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/node16/bin:/run/build/scratch-desktop/flatpak-node/chromedriver
+      append-path: /usr/lib/sdk/node22/bin:/run/build/scratch-desktop/flatpak-node/chromedriver
       env:
         XDG_CACHE_HOME: '/run/build/scratch-desktop/flatpak-node/cache'
         npm_config_cache: /run/build/scratch-desktop/flatpak-node/npm-cache
-        npm_config_nodedir: /usr/lib/sdk/node16
+        npm_config_nodedir: /usr/lib/sdk/node22
         npm_config_offline: 'true'
         CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
         # FIXME: We use openssl-legacy-provider as a workaround to appease NodeJS 16 with our

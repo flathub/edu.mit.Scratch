@@ -1,0 +1,93 @@
+diff --git a/src/main/index.js b/src/main/index.js
+index 17bde4f..6a04d2a 100644
+--- a/src/main/index.js
++++ b/src/main/index.js
+@@ -314,57 +314,40 @@ const createMainWindow = () => {
+             const extNameNoDot = extName.replace(/^\./, '');
+             options.filters = [getFilterForExtension(extNameNoDot)];
+         }
+-        const userChosenPath = dialog.showSaveDialogSync(window, options);
+-        // this will be falsy if the user canceled the save
+-        if (userChosenPath) {
+-            const userBaseName = path.basename(userChosenPath);
+-            const tempPath = path.join(app.getPath('temp'), userBaseName);
+-
+-            // WARNING: `setSavePath` on this item is only valid during the `will-download` event. Calling the async
+-            // version of `showSaveDialog` means the event will finish before we get here, so `setSavePath` will be
+-            // ignored. For that reason we need to call `showSaveDialogSync` above.
+-            downloadItem.setSavePath(tempPath);
+-
+-            downloadItem.on('done', async (doneEvent, doneState) => {
+-                try {
+-                    if (doneState !== 'completed') {
+-                        // The download was canceled or interrupted. Cancel the telemetry event and delete the file.
+-                        throw new Error(`save ${doneState}`); // "save cancelled" or "save interrupted"
+-                    }
+-                    await fs.move(tempPath, userChosenPath, {overwrite: true});
+-                    if (isProjectSave) {
+-                        const newProjectTitle = path.basename(userChosenPath, extName);
+-                        webContents.send('setTitleFromSave', {title: newProjectTitle});
+-
+-                        // "setTitleFromSave" will set the project title but GUI has already reported the telemetry
+-                        // event using the old title. This call lets the telemetry client know that the save was
+-                        // actually completed and the event should be committed to the event queue with this new title.
+-                        telemetry.projectSaveCompleted(newProjectTitle);
+-                    }
+-                } catch (e) {
+-                    if (isProjectSave) {
+-                        telemetry.projectSaveCanceled();
+-                    }
+-                    // don't clean up until after the message box to allow troubleshooting / recovery
+-                    await dialog.showMessageBox(window, {
+-                        type: 'error',
+-                        title: 'Failed to save project',
+-                        message: `Save failed:\n${userChosenPath}`,
+-                        detail: e.message
+-                    });
+-                    fs.exists(tempPath).then(exists => {
+-                        if (exists) {
+-                            fs.unlink(tempPath);
+-                        }
+-                    });
++        // Let Electron show the save dialog and write the file directly. Setting a temporary save path
++        // after showing our own dialog is ignored by Electron, which then shows a second dialog.
++        downloadItem.setSaveDialogOptions(options);
++
++        downloadItem.on('done', async (doneEvent, doneState) => {
++            const userChosenPath = downloadItem.getSavePath();
++            if (doneState === 'cancelled') {
++                if (isProjectSave) {
++                    telemetry.projectSaveCanceled();
+                 }
+-            });
+-        } else {
+-            downloadItem.cancel();
++                return;
++            }
++            if (doneState !== 'completed') {
++                if (isProjectSave) {
++                    telemetry.projectSaveCanceled();
++                }
++                await dialog.showMessageBox(window, {
++                    type: 'error',
++                    title: 'Failed to save project',
++                    message: `Save failed:\n${userChosenPath}`,
++                    detail: `save ${doneState}`
++                });
++                return;
++            }
+             if (isProjectSave) {
+-                telemetry.projectSaveCanceled();
++                const newProjectTitle = path.basename(userChosenPath, extName);
++                webContents.send('setTitleFromSave', {title: newProjectTitle});
++
++                // "setTitleFromSave" will set the project title but GUI has already reported the telemetry
++                // event using the old title. This call lets the telemetry client know that the save was
++                // actually completed and the event should be committed to the event queue with this new title.
++                telemetry.projectSaveCompleted(newProjectTitle);
+             }
+-        }
++        });
+     });
+ 
+     webContents.on('will-prevent-unload', ev => {

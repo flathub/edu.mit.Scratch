@@ -23,22 +23,26 @@
     <kudo>ModernToolkit</kudo>
   </kudos>
   <releases>
-    <release version="3.32.0" date="2026-05-13" />
-    <release version="3.10.1" date="2020-03-30" />
+    <release version="3.32.0" date="2026-05-13">
+      <description>
+        <p>This release brings a newer version of the Scratch editor and a
+        modern runtime.</p>
+        <ul>
+          <li>Updated sprite, backdrop and sound libraries</li>
+          <li>New Face Sensing extension, which uses the camera</li>
+          <li>Help for finding and fixing problems in a project</li>
+          <li>A confirmation before deleting a sprite</li>
+          <li>Libraries can be browsed with the keyboard</li>
+          <li>Images in projects and costumes are checked for unsafe content
+          when they are opened</li>
+          <li>Runs natively on Wayland</li>
+        </ul>
+      </description>
+    </release>
+    <release version="3.30.5" date="2023-11-20" />
+    <release version="3.18.1" date="2021-03-07" />
+    <release version="3.6.0" date="2019-11-30" />
   </releases>
-  <content_rating type="oars-1.1">
-    <content_attribute id="violence-cartoon">moderate</content_attribute>
-    <content_attribute id="violence-fantasy">moderate</content_attribute>
-    <content_attribute id="violence-realistic">mild</content_attribute>
-    <content_attribute id="violence-bloodshed">mild</content_attribute>
-    <content_attribute id="drugs-alcohol">mild</content_attribute>
-    <content_attribute id="drugs-narcotics">mild</content_attribute>
-    <content_attribute id="drugs-tobacco">mild</content_attribute>
-    <content_attribute id="language-profanity">mild</content_attribute>
-    <content_attribute id="language-humor">mild</content_attribute>
-    <content_attribute id="social-chat">mild</content_attribute>
-    <content_attribute id="social-info">intense</content_attribute>
-    <content_attribute id="money-gambling">mild</content_attribute>
-  </content_rating>
-  <update_contact>rymg19_at_gmail.com</update_contact>
+  <content_rating type="oars-1.1"/>
+  <update_contact>https://github.com/flathub/edu.mit.Scratch/issues</update_contact>
 </component>

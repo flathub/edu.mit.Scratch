@@ -2,10 +2,16 @@
 
 from pathlib import Path
 
+from concurrent.futures import ThreadPoolExecutor
+
+import hashlib
+import io
 import json
 import os
 import shutil
 import sys
+import tarfile
+import time
 import urllib.request
 
 def download_package_files(repo, at, target_dir):
@@ -82,9 +88,11 @@ download_package_files('scratch-desktop', desktop_tag, desktop_dir)
 with open(desktop_dir / 'package-lock.json') as fp:
     package_lock = json.load(fp)
 
-gui_commit = package_lock['dependencies']['scratch-gui']['version'].split('#')[1]
-gui_dir = desktop_dir / 'node_modules' / 'scratch-gui'
-download_package_files('scratch-gui', gui_commit, gui_dir)
+# scratch-gui is a prebuilt npm package; its media libraries are JSON files inside the tarball.
+gui_url = package_lock['packages']['node_modules/@scratch/scratch-gui']['resolved']
+print(f'Downloading {gui_url}...')
+with urllib.request.urlopen(gui_url) as fp:
+    gui_tarball = tarfile.open(fileobj=io.BytesIO(fp.read()), mode='r:gz')
 
 print('Reading assets...')
 
@@ -92,9 +100,7 @@ assets = set()
 
 for name in LIBRARY_NAMES:
     print(f'Library {name}')
-    url = f'https://github.com/scratchfoundation/scratch-gui/raw/{gui_commit}/src/lib/libraries/{name}.json'
-    with urllib.request.urlopen(url) as fp:
-        library = json.load(fp)
+    library = json.load(gui_tarball.extractfile(f'package/src/lib/libraries/{name}.json'))
 
     if name == 'sprites':
         for item in library:
@@ -104,13 +110,49 @@ for name in LIBRARY_NAMES:
     else:
         collect_assets(assets, library)
 
+ASSET_URL = 'https://cdn.assets.scratch.mit.edu/internalapi/asset/{}/get/'
+
+# Reuse the checksums already computed for assets that did not change.
+known_sha256 = {}
+if os.path.exists('asset-sources.json'):
+    with open('asset-sources.json') as fp:
+        for source in json.load(fp):
+            if 'sha256' in source:
+                known_sha256[source['dest-filename']] = source['sha256']
+
+def asset_sha256(asset):
+    if asset in known_sha256:
+        return known_sha256[asset]
+
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(ASSET_URL.format(asset)) as fp:
+                data = fp.read()
+            break
+        except urllib.error.URLError:
+            if attempt == 4:
+                raise
+            time.sleep(2 ** attempt)
+
+    # The CDN names assets by their MD5, which is all it provides to check them.
+    md5 = os.path.splitext(asset)[0]
+    if hashlib.md5(data).hexdigest() != md5:
+        raise ValueError(f'{asset}: MD5 mismatch')
+
+    return hashlib.sha256(data).hexdigest()
+
+assets = sorted(assets)
+print(f'Computing SHA-256 of {len(assets)} assets...')
+with ThreadPoolExecutor(max_workers=4) as executor:
+    checksums = list(executor.map(asset_sha256, assets))
+
 sources = []
-for asset in assets:
+for asset, sha256 in zip(assets, checksums):
     sources.append({
         'type': 'file',
-        'url': f'https://cdn.assets.scratch.mit.edu/internalapi/asset/{asset}/get/',
-        'md5': os.path.splitext(asset)[0],
-        'dest': 'static/assets',
+        'url': ASSET_URL.format(asset),
+        'sha256': sha256,
+        'dest': 'static/fetched',
         'dest-filename': asset,
     })
 
